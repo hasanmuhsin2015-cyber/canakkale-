@@ -243,6 +243,7 @@ h1{background:linear-gradient(#fff4d0,#d6a84e 70%,#a87428);-webkit-background-cl
       <details><summary>Nasıl oynanır?</summary>
         <p>Marketten tank, kıyı topu, el bombası ve özel koruma satın alabilirsin; tankın ya da topun yanına gidip bin. Gece Nusret'e binip denize mayın döşe; mayına çarpan her çıkarma botu düşmandan 4 asker eksiltir.<br>Gemiler bize top atar: yerde kırmızı halka görürsen kaç. Kızılay çadırında iyileşirsin. Kazandığın akçeyi markette harca.</p>
         <p>Sol altta sürükle: yürü, sonuna kadar it: koş. Ekranın kalanında sürükle: nişan al. Sol üstteki düğmeler: ZIPLA, SİLAH (tüfek, makineli, bıçak, keskin nişancı), BOMBA. Bilgisayarda (tuşlar Ayarlar > Tuş atamaları'ndan değiştirilebilir): WASD, fare ya da Enter ateş, boşluk zıpla, 1/2/3/4/5 ya da fare tekerleği silah (keskin nişancıda sağ tık ya da E iki kademe dürbün açar), Q el bombası, C çömel, E dürbün, R doldur, T tank, N Nusret, G gece/gündüz, V kıyı topu, M market, K koruma menüsü, Z kamera (arkadan, önden, normal).<br>Oyun tarihten esinlenen bir canlandırmadır; gerçekte Çanakkale cephesinde tank kullanılmadı.</p>
+        <p style="font-size:11px;opacity:.65">Pompalı tüfek modeli: “Shotgun”, Jonathan Steylaerts (Sketchfab), CC BY-NC 4.0.</p>
       </details>
       <button class="m" id="fsbtn"><strong>TAM EKRAN</strong><span id="fshint">Oyunu tüm ekrana yayar.</span></button>
       <button class="m" id="wipe"><strong>KAYDI SİL</strong></button><button class="m" id="setback"><strong>GERİ</strong></button>
@@ -652,7 +653,128 @@ const soldierGeo=[0,1,2,3].map(side=>{
   const leg=merge([[cy(.115,.09,.44,8),dark,0,-.2,0],[cy(.09,.075,.32,8),side===2?0x16171a:side===3?0x7a7e84:0x77694a,0,-.55,0],[bx(.17,.13,.29),0x2e2016,0,-.74,.05]]);
   return {body:merge(parts),leg};
 });
+
+// ---------- GLB asker modeli (bizim taraf) ----------
+const SOLDIER_GLB="...MODEL VERİSİ (base64) BURADA, OKUMAYI KOLAYLAŞTIRMAK İÇİN KALDIRILDI...";
+// Tüfek: ilk kişi görünümü ve askerler aynı şekli kullanır. Orijin: kabzanın üstü, +z namlu yönü.
+function rifleParts(){const wood=0x6a4122,wood2=0x7a4c28,steel=0x34373a,brass=0xb08a48,H=Math.PI/2;
+  return [[bx(.055,.14,.3),0x4c3019,0,-.05,-.4],[bx(.05,.09,.14),wood,0,-.03,-.2],[cy(.027,.027,.3,8),steel,0,.015,-.02,H,0,0],
+    [cy(.03,.03,.5,8),wood2,0,0,.36,H,0,0],[cy(.013,.013,.22,6),steel,0,.012,.72,H,0,0],[bx(.008,.03,.008),0x1a1a1a,0,.04,.78],[bx(.03,.012,.02),steel,0,.045,.12],
+    [cy(.007,.007,.1,5),steel,.05,.03,-.07,0,0,H],[sp(.018,6,5),steel,.1,.03,-.07],[cy(.034,.034,.025,8),brass,0,0,.2,H,0,0],[cy(.034,.034,.025,8),brass,0,0,.52,H,0,0],[bx(.04,.06,.08),0x2a2c2e,0,-.065,.04]];}
+// ---------- Pompalı tüfek (GLB) ----------
+// Model: "Shotgun", Jonathan Steylaerts (Sketchfab) - CC BY-NC 4.0 - https://sketchfab.com/3d-models/shotgun-bec49e6f99e347cbb60e6390b2c4202c
+// Oyun için tek parçaya çevrildi: orijin namlu ekseni/kabze, +z namlu yönü, uzunluk ~1.17. Yüklenemezse eski tüfek kullanılır.
+const SHOTGUN_GLB="...MODEL VERİSİ (base64) BURADA, OKUMAYI KOLAYLAŞTIRMAK İÇİN KALDIRILDI...";
+const GUN=(()=>{try{
+  const bin=Uint8Array.from(atob(SHOTGUN_GLB),c=>c.charCodeAt(0)),dv=new DataView(bin.buffer);
+  const jl=dv.getUint32(12,true),js=JSON.parse(new TextDecoder().decode(bin.subarray(20,20+jl))),bo=20+jl+8,pr=js.meshes[0].primitives[0];
+  const A=(i,C,n)=>{const a=js.accessors[i],v=js.bufferViews[a.bufferView],o=bo+(v.byteOffset||0)+(a.byteOffset||0);return new C(bin.buffer.slice(o,o+a.count*n*C.BYTES_PER_ELEMENT));};
+  const g=new T.BufferGeometry();
+  g.setAttribute('position',new T.BufferAttribute(A(pr.attributes.POSITION,Float32Array,3),3));
+  g.setAttribute('normal',new T.BufferAttribute(A(pr.attributes.NORMAL,Float32Array,3),3));
+  g.setAttribute('uv',new T.BufferAttribute(A(pr.attributes.TEXCOORD_0,Float32Array,2),2));
+  g.setIndex(new T.BufferAttribute(A(pr.indices,Uint16Array,1),1));g.computeBoundingSphere();
+  const ib=js.bufferViews[js.images[0].bufferView],img=new Image(),tex=new T.Texture(img);tex.flipY=false;tex.anisotropy=4;
+  img.onload=()=>{tex.needsUpdate=true;};
+  img.src=URL.createObjectURL(new Blob([bin.slice(bo+(ib.byteOffset||0),bo+(ib.byteOffset||0)+ib.byteLength)],{type:js.images[0].mimeType||'image/jpeg'}));
+  return {geo:g,mat:new T.MeshLambertMaterial({map:tex})};
+}catch(e){console.warn('Pompalı tüfek yüklenemedi, eski tüfek kullanılıyor',e);return null;}})();
+// ---------- PPSh-41 (makineli tüfek, GLB) ----------
+// Model: "PPSh-41", Artem Goyko (Sketchfab) - CC BY 4.0 - https://sketchfab.com/3d-models/ppsh-41-089bdfb09ada407da3e75cfcbe2180fe
+// Oyun için tek parçaya çevrildi: orijin kabze/dipçik bileği, -z namlu yönü (ilk kişi görünümü), uzunluk ~0.96. Yüklenemezse eski makineli kullanılır.
+const PPSH_GLB="...MODEL VERİSİ (base64) BURADA, OKUMAYI KOLAYLAŞTIRMAK İÇİN KALDIRILDI...";
+const PPSH=(()=>{try{
+  const bin=Uint8Array.from(atob(PPSH_GLB),c=>c.charCodeAt(0)),dv=new DataView(bin.buffer);
+  const jl=dv.getUint32(12,true),js=JSON.parse(new TextDecoder().decode(bin.subarray(20,20+jl))),bo=20+jl+8,pr=js.meshes[0].primitives[0];
+  const A=(i,C,n)=>{const a=js.accessors[i],v=js.bufferViews[a.bufferView],o=bo+(v.byteOffset||0)+(a.byteOffset||0);return new C(bin.buffer.slice(o,o+a.count*n*C.BYTES_PER_ELEMENT));};
+  const g=new T.BufferGeometry();
+  g.setAttribute('position',new T.BufferAttribute(A(pr.attributes.POSITION,Float32Array,3),3));
+  g.setAttribute('normal',new T.BufferAttribute(A(pr.attributes.NORMAL,Float32Array,3),3));
+  g.setAttribute('uv',new T.BufferAttribute(A(pr.attributes.TEXCOORD_0,Float32Array,2),2));
+  g.setIndex(new T.BufferAttribute(A(pr.indices,Uint16Array,1),1));g.computeBoundingSphere();
+  const ib=js.bufferViews[js.images[0].bufferView],img=new Image(),tex=new T.Texture(img);tex.flipY=false;tex.anisotropy=4;
+  img.onload=()=>{tex.needsUpdate=true;};
+  img.src=URL.createObjectURL(new Blob([bin.slice(bo+(ib.byteOffset||0),bo+(ib.byteOffset||0)+ib.byteLength)],{type:js.images[0].mimeType||'image/jpeg'}));
+  return {geo:g,mat:new T.MeshLambertMaterial({map:tex})};
+}catch(e){console.warn('PPSh-41 yüklenemedi, eski makineli kullanılıyor',e);return null;}})();
+// Rodrigues: u yönünü v yönüne çeviren 3x3 matris
+function rotFT(u,v){const c=u[0]*v[0]+u[1]*v[1]+u[2]*v[2];let x=u[1]*v[2]-u[2]*v[1],y=u[2]*v[0]-u[0]*v[2],z=u[0]*v[1]-u[1]*v[0];const l=Math.hypot(x,y,z)||1;x/=l;y/=l;z/=l;
+  const sn=Math.sqrt(Math.max(0,1-c*c)),t=1-c;return [t*x*x+c,t*x*y-sn*z,t*x*z+sn*y,t*x*y+sn*z,t*y*y+c,t*y*z-sn*x,t*x*z-sn*y,t*y*z+sn*x,t*z*z+c];}
+const rotV=(R,v)=>[R[0]*v[0]+R[1]*v[1]+R[2]*v[2],R[3]*v[0]+R[4]*v[1]+R[5]*v[2],R[6]*v[0]+R[7]*v[1]+R[8]*v[2]];
+const nrm3=v=>{const l=Math.hypot(v[0],v[1],v[2]);return [v[0]/l,v[1]/l,v[2]/l];};
+// kol ve gövde ayarları: 0 = bizim asker (T pozu), 1 = düşman (kollar aşağı eğik)
+const SOLD_CFG=[
+ {flip:1,cap:[46,42,25],S:1.82,HIP:.85,LX:.12,ax:.22,y0:1.15,y1:1.55,Sh:[.31,1.4,0],E0:[.6,1.4,0],u1:[1,0,0],u2:[1,0,0],L1:.29,L2:.27,b1:[.22,.34],b2:[.52,.68],dR:[[.12,-1,-.05],[-.25,-.35,1]],dL:[[-.06,-1,.08],[-.04,-.85,.55]]},
+ {flip:0,cap:[56,53,35],S:1.84,HIP:.80,LX:.144,ax:.28,line:1,tol:.26,Sh:[.276,1.408,0],E0:[.607,1.169,.04],u1:[1,-.77,.15],u2:[1,-.57,.12],L1:.41,L2:.36,b1:[.28,.40],b2:[.52,.68],dR:[[.1,-.9,.15],[-.25,.1,1]],dL:[[-.06,-1,.08],[-.04,-.85,.55]]}];
+function buildSoldierData(b64,C){
+  const bin=Uint8Array.from(atob(b64),c=>c.charCodeAt(0)),dv=new DataView(bin.buffer);
+  const jl=dv.getUint32(12,true),js=JSON.parse(new TextDecoder().decode(bin.subarray(20,20+jl))),bo=20+jl+8;
+  const prim=js.meshes[0].primitives[0];
+  const A=i=>{const a=js.accessors[i],v=js.bufferViews[a.bufferView],o=bo+(v.byteOffset||0)+(a.byteOffset||0),n={VEC3:3,VEC2:2,SCALAR:1}[a.type];
+    return a.componentType===5126?new Float32Array(bin.buffer.slice(o,o+a.count*n*4)):a.componentType===5125?new Uint32Array(bin.buffer.slice(o,o+a.count*4)):new Uint16Array(bin.buffer.slice(o,o+a.count*2));};
+  const pos=A(prim.attributes.POSITION),uv=A(prim.attributes.TEXCOORD_0),idx=A(prim.indices),nv=pos.length/3;
+  const iv=js.images[0].bufferView,ib=js.bufferViews[iv],png=bin.slice(bo+(ib.byteOffset||0),bo+(ib.byteOffset||0)+ib.byteLength);
+  // oyun koordinatlarına: ön +z, ayaklar y=0
+  const S=C.S,HIP=C.HIP,LX=C.LX,fs=C.flip?-1:1;
+  for(let i=0;i<nv;i++){const x=pos[i*3],y=pos[i*3+1],z=pos[i*3+2];pos[i*3]=fs*x*S;pos[i*3+1]=(y+.5)*S;pos[i*3+2]=fs*z*S;}
+  // kol bölgesi: sol kol x<0, sağ kol x>0
+  const fl=new Uint8Array(nv),sl=C.u1[1]/C.u1[0];
+  for(let i=0;i<nv;i++){const x=pos[i*3],y=pos[i*3+1],ax=Math.abs(x);
+    const inb=C.line?Math.abs(y-(C.Sh[1]+sl*(ax-C.Sh[0])))<C.tol&&y>.55:(y>C.y0&&y<C.y1);
+    if(ax>C.ax&&inb)fl[i]=x<0?1:2;}
+  // kolları iki kemikli (omuz, dirsek) pozlandır; geçişler yumuşak
+  const sm=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);},L1=C.L1,L2=C.L2;
+  const arm=(sg,d1,d2)=>{const u1=nrm3([sg*C.u1[0],C.u1[1],C.u1[2]]),u2=nrm3([sg*C.u2[0],C.u2[1],C.u2[2]]),Sh=[sg*C.Sh[0],C.Sh[1],C.Sh[2]],E0=[sg*C.E0[0],C.E0[1],C.E0[2]],
+      d1n=nrm3(d1),d2n=nrm3(d2),R1=rotFT(u1,d1n),R2=rotFT(u2,d2n),
+      Ep=[Sh[0]+L1*d1n[0],Sh[1]+L1*d1n[1],Sh[2]+L1*d1n[2]];
+    for(let i=0;i<nv;i++){if(fl[i]!==(sg<0?1:2))continue;const p=[pos[i*3],pos[i*3+1],pos[i*3+2]],ax=Math.abs(p[0]);
+      const bs=sm((ax-C.b1[0])/(C.b1[1]-C.b1[0])),be=sm((ax-C.b2[0])/(C.b2[1]-C.b2[0]));
+      const a=rotV(R1,[p[0]-Sh[0],p[1]-Sh[1],p[2]-Sh[2]]),Tu=[Sh[0]+a[0],Sh[1]+a[1],Sh[2]+a[2]];
+      const b=rotV(R2,[p[0]-E0[0],p[1]-E0[1],p[2]-E0[2]]),Tf=[Ep[0]+b[0],Ep[1]+b[1],Ep[2]+b[2]];
+      for(let k=0;k<3;k++){const q=Tu[k]*(1-be)+Tf[k]*be;pos[i*3+k]=p[k]*(1-bs)+q*bs;}}
+    return [Ep[0]+L2*d2n[0],Ep[1]+L2*d2n[1],Ep[2]+L2*d2n[2]];};
+  const H=arm(1,C.dR[0],C.dR[1]);   // sağ el tüfeği tutar
+  arm(-1,C.dL[0],C.dL[1]);          // sol kol rahat, yürürken sallanır
+  // yumuşak normaller
+  const nor=new Float32Array(nv*3);
+  for(let t=0;t<idx.length;t+=3){const a=idx[t],b=idx[t+1],c=idx[t+2];
+    const ux=pos[b*3]-pos[a*3],uy=pos[b*3+1]-pos[a*3+1],uz=pos[b*3+2]-pos[a*3+2],vx=pos[c*3]-pos[a*3],vy=pos[c*3+1]-pos[a*3+1],vz=pos[c*3+2]-pos[a*3+2];
+    const nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;for(const k of [a,b,c]){nor[k*3]+=nx;nor[k*3+1]+=ny;nor[k*3+2]+=nz;}}
+  for(let i=0;i<nv;i++){const l=Math.hypot(nor[i*3],nor[i*3+1],nor[i*3+2])||1;nor[i*3]/=l;nor[i*3+1]/=l;nor[i*3+2]/=l;}
+  // üçgenleri gövde / sol kol / sol bacak / sağ bacak diye ayır
+  const SLp=[-C.Sh[0],C.Sh[1],C.Sh[2]];
+  const out={body:{p:[],n:[],u:[]},l:{p:[],n:[],u:[]},r:{p:[],n:[],u:[]},al:{p:[],n:[],u:[]},png,mime:js.images[0].mimeType||'image/png',H,SL:SLp,LX,HIP};
+  for(let t=0;t<idx.length;t+=3){const tri=[idx[t],idx[t+1],idx[t+2]];
+    const cy=(pos[tri[0]*3+1]+pos[tri[1]*3+1]+pos[tri[2]*3+1])/3,cx=(pos[tri[0]*3]+pos[tri[1]*3]+pos[tri[2]*3])/3;
+    const nl=(fl[tri[0]]===1)+(fl[tri[1]]===1)+(fl[tri[2]]===1);
+    const k=nl>=2?'al':cy>=HIP?'body':cx<0?'l':'r',o=out[k];
+    const ox=k==='body'?0:k==='al'?SLp[0]:(k==='l'?-LX:LX),oy=k==='body'?0:k==='al'?SLp[1]:HIP;
+    for(const v of tri){o.p.push(pos[v*3]-ox,pos[v*3+1]-oy,pos[v*3+2]);o.n.push(nor[v*3],nor[v*3+1],nor[v*3+2]);o.u.push(uv[v*2],uv[v*2+1]);}}
+  return out;
+}
+const ENEMY_GLB="...MODEL VERİSİ (base64) BURADA, OKUMAYI KOLAYLAŞTIRMAK İÇİN KALDIRILDI...";
+function mkSold(b64,C){try{
+  const d=buildSoldierData(b64,C),mk=o=>{const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(o.p,3));g.setAttribute('normal',new T.Float32BufferAttribute(o.n,3));g.setAttribute('uv',new T.Float32BufferAttribute(o.u,2));g.computeBoundingSphere();return g;};
+  const img=new Image(),tex=new T.Texture(img);tex.flipY=false;tex.anisotropy=4;
+  img.onload=()=>{tex.needsUpdate=true;};img.src=URL.createObjectURL(new Blob([d.png],{type:d.mime}));
+  return {body:mk(d.body),legL:mk(d.l),legR:mk(d.r),armL:mk(d.al),H:d.H,SL:d.SL,LX:d.LX,HIP:d.HIP,rifle:merge(rifleParts()),mat:new T.MeshLambertMaterial({map:tex}),cap:new T.BoxGeometry(.34,.26,.2),capMat:new T.MeshLambertMaterial({color:new T.Color().setRGB(C.cap[0]/255,C.cap[1]/255,C.cap[2]/255)})};
+}catch(e){console.warn('GLB asker modeli yüklenemedi, eski model kullanılıyor',e);return null;}}
+const SOLDS=[mkSold(SOLDIER_GLB,SOLD_CFG[0]),mkSold(ENEMY_GLB,SOLD_CFG[1])];
+function modelGLB(SOLD){
+  const g=new T.Group(),body=new T.Group();g.add(body);
+  const legs=[SOLD.legL,SOLD.legR].map((geo,i)=>{const p=shadowed(new T.Mesh(geo,SOLD.mat));p.position.set(i?SOLD.LX:-SOLD.LX,SOLD.HIP,0);body.add(p);return p;});
+  body.add(shadowed(new T.Mesh(SOLD.body,SOLD.mat)));
+  // kalça bloğu: bacaklar sallanırken gövde altındaki boşluğu kapatır
+  const cap=shadowed(new T.Mesh(SOLD.cap,SOLD.capMat),false);cap.position.set(0,SOLD.HIP+.02,0);body.add(cap);
+  // sol kol: omuzdan döner, sol bacağın tersine sallanır (yürürken)
+  const arm=shadowed(new T.Mesh(SOLD.armL,SOLD.mat));arm.position.set(SOLD.SL[0],SOLD.SL[1],SOLD.SL[2]);body.add(arm);
+  const lr=legs[0].rotation,old=lr._onChangeCallback;lr._onChange(()=>{if(old)old();arm.rotation.x=-lr.x*.8;});
+  // tüfek sağ elde
+  const rf=shadowed(new T.Mesh(GUN?GUN.geo:SOLD.rifle,GUN?GUN.mat:vmat));if(GUN)rf.position.set(SOLD.H[0],SOLD.H[1]+.035,SOLD.H[2]+.065);else rf.position.set(SOLD.H[0],SOLD.H[1]+.03,SOLD.H[2]+.2);rf.rotation.x=-.08;body.add(rf);
+  g.scale.set(1.04,1.04,1.04);scene.add(g);return {g,body,legs};
+}
 function model(side){
+  if(SOLDS[side])return modelGLB(SOLDS[side]);
   const g=new T.Group(),body=new T.Group();g.add(body);const q=soldierGeo[side];
   const legs=[-.12,.12].map(x=>{const p=shadowed(new T.Mesh(q.leg,vmat));p.position.set(x,.8,0);body.add(p);return p;});
   body.add(shadowed(new T.Mesh(q.body,vmat)));g.scale.set(1.04,1.04,1.04);
@@ -1222,10 +1344,13 @@ function hudRide(){
 
 // ---------- tüfek ----------
 const rifle=new T.Group();
-box(rifle,.065,.085,.62,0x5b3a20,0,0,0);box(rifle,.06,.13,.24,0x4c3019,0,-.04,.38);box(rifle,.034,.034,.75,0x2a2c2e,0,.05,-.34);box(rifle,.03,.03,.16,0x8a8d90,.05,.05,.06);box(rifle,.012,.035,.012,0x1a1a1a,0,.085,-.68);
 const flash=box(rifle,.09,.09,.09,0xffd070,0,.05,-.77);flash.material=new T.MeshBasicMaterial({color:0xfff0b0});flash.visible=false;cam.add(rifle);
-rifle.add(new T.Mesh(merge([[cy(.034,.034,.4,10),0x7a4c28,0,.012,-.45,Math.PI/2,0,0],[cy(.045,.045,.03,10),0xb08a48,0,.03,-.3,Math.PI/2,0,0],[cy(.045,.045,.03,10),0xb08a48,0,.03,-.62,Math.PI/2,0,0],[sp(.028),0xb8bcc0,.11,.035,.1],
-  [sp(.055),0xd3a47e,-.015,-.062,-.34],[cy(.046,.062,.4,8),0x667540,-.13,-.17,-.17,-.95,0,-.65],[sp(.052),0xd3a47e,.035,-.075,.17],[cy(.05,.07,.42,8),0x667540,.13,-.18,.33,-1.2,0,.55]]),vmat));
+{const rg=new T.Mesh(GUN?GUN.geo:merge(rifleParts()),GUN?GUN.mat:vmat);rg.rotation.y=Math.PI;rifle.add(rg);
+  const sk=0xd3a47e,sl=0x6e7552;
+  const ARMS_G=[[bx(.075,.062,.09),sk,-.015,-.07,-.42],[sp(.024,8,6),sk,.03,-.055,-.39],[cy(.05,.068,.44,8),sl,-.13,-.174,-.25,-.95,0,-.65],[cy(.058,.058,.035,8),0x575d3d,-.085,-.119,-.39,-.95,0,-.65],
+    [bx(.075,.065,.09),sk,.02,-.03,.055],[sp(.024,8,6),sk,-.015,-.005,.035],[cy(.052,.07,.42,8),sl,.115,-.135,.22,-1.2,0,.55],[cy(.06,.06,.035,8),0x575d3d,.085,-.055,.08,-1.2,0,.55]];
+  rifle.add(new T.Mesh(merge(GUN?ARMS_G:[[bx(.075,.062,.09),sk,-.015,-.066,-.34],[sp(.024,8,6),sk,.03,-.05,-.31],[cy(.05,.068,.44,8),sl,-.13,-.17,-.17,-.95,0,-.65],[cy(.058,.058,.035,8),0x575d3d,-.085,-.115,-.31,-.95,0,-.65],
+    [bx(.075,.065,.09),sk,.035,-.075,.17],[sp(.024,8,6),sk,0,-.05,.15],[cy(.052,.07,.42,8),sl,.13,-.18,.33,-1.2,0,.55],[cy(.06,.06,.035,8),0x575d3d,.1,-.1,.19,-1.2,0,.55]]),vmat));}
 const fglow=sprite(0xffa830,.55,true);fglow.position.set(0,.05,-.82);rifle.add(fglow);fglow.visible=false;
 function reload(){if(state!=='play'||P.dead||ride||reloadT>0||wpn===2||wpn===6)return;
   if(wpn===1){if(ammoMG===MGMAG)return;reloadWpn=1;reloadT=perk.fast?2:3.2;bang(.1,.12,2800);return;}
@@ -1257,10 +1382,14 @@ function shoot0(fh){
 // ---------- makineli tüfek, bıçak, el bombası, zıplama ----------
 const WN=['TÜFEK','MAKİNELİ','BIÇAK','KESKİN'];
 const mgv=new T.Group();
-box(mgv,.08,.1,.7,0x2c2f30,0,0,0);box(mgv,.045,.045,.62,0x1d1f20,0,.03,-.62);box(mgv,.07,.2,.12,0x3a3d3e,0,-.14,.04);box(mgv,.06,.12,.3,0x5b3a20,0,-.03,.5);box(mgv,.05,.05,.2,0x1d1f20,0,.09,-.05);
+if(PPSH){mgv.add(new T.Mesh(PPSH.geo,PPSH.mat));
+  {const sk=0xd3a47e,sl=0x6e7552;
+  mgv.add(new T.Mesh(merge([[bx(.062,.06,.085),sk,0,-.035,0],[sp(.022,8,6),sk,-.04,-.02,-.02],[cy(.05,.068,.4,8),sl,.095,-.14,.16,-1.2,0,.55],[cy(.058,.058,.035,8),0x575d3d,.075,-.1,.09,-1.2,0,.55],
+    [bx(.062,.06,.085),sk,-.02,.04,-.43],[sp(.022,8,6),sk,.03,.06,-.45],[cy(.05,.068,.4,8),sl,-.135,-.065,-.26,-.95,0,-.65],[cy(.058,.058,.035,8),0x575d3d,-.1,-.02,-.36,-.95,0,-.65]]),vmat));}}
+else{box(mgv,.08,.1,.7,0x2c2f30,0,0,0);box(mgv,.045,.045,.62,0x1d1f20,0,.03,-.62);box(mgv,.07,.2,.12,0x3a3d3e,0,-.14,.04);box(mgv,.06,.12,.3,0x5b3a20,0,-.03,.5);box(mgv,.05,.05,.2,0x1d1f20,0,.09,-.05);
 box(mgv,.012,.16,.012,0x1d1f20,-.04,-.1,-.82);box(mgv,.012,.16,.012,0x1d1f20,.04,-.1,-.82);
-{const h=new T.Mesh(new T.SphereGeometry(.05,8,6),M(0xd3a47e));h.position.set(0,-.07,-.3);mgv.add(h);const h2=h.clone();h2.position.set(.04,-.1,.12);mgv.add(h2);}
-const mgflash=box(mgv,.1,.1,.1,0xffd070,0,.03,-.98);mgflash.material=new T.MeshBasicMaterial({color:0xfff0b0});mgflash.visible=false;
+{const h=new T.Mesh(new T.SphereGeometry(.05,8,6),M(0xd3a47e));h.position.set(0,-.07,-.3);mgv.add(h);const h2=h.clone();h2.position.set(.04,-.1,.12);mgv.add(h2);}}
+const mgflash=box(mgv,.1,.1,.1,0xffd070,0,PPSH?.095:.03,PPSH?-.7:-.98);mgflash.material=new T.MeshBasicMaterial({color:0xfff0b0});mgflash.visible=false;
 mgv.visible=false;cam.add(mgv);
 const knv=new T.Group();
 box(knv,.022,.07,.3,0xc9ced2,0,0,-.22);box(knv,.08,.025,.03,0x8a6a2a,0,-.01,-.06);box(knv,.04,.04,.17,0x4a2e18,0,-.01,.04);
@@ -2304,7 +2433,7 @@ function frame(now){
   }
   const narrow=cam.aspect<1;
   rifle.position.set(zoom?0:(narrow?.12:.24)+Math.cos(bob*.5)*.008,(zoom?-.13:-.24)+Math.abs(Math.sin(bob*.5))*.012,-.55+kick*.1);rifle.rotation.set(reloadT>0?-.55:kick*.1,0,reloadT>0?.3:0);
-  mgv.position.set(zoom?0:(narrow?.12:.24)+Math.cos(bob*.5)*.008,(zoom?-.13:-.24)+Math.abs(Math.sin(bob*.5))*.012,-.45+kick*.08);mgv.rotation.set(reloadT>0?-.55:kick*.05,0,reloadT>0?.3:0);
+  mgv.position.set(zoom?0:(narrow?.03:.05)+Math.cos(bob*.5)*.008,(zoom?-.21:-.24)+Math.abs(Math.sin(bob*.5))*.012,-.45+kick*.08);mgv.rotation.set(reloadT>0?-.55:kick*.05,0,reloadT>0?.3:0);
   knv.position.set(narrow?.14:.26,-.27+Math.abs(Math.sin(bob*.5))*.012,-.5-kick*.5);knv.rotation.set(-.35-kick*.5,-.25,.1);
   snv.position.set(zoom?0:(narrow?.12:.24)+Math.cos(bob*.5)*.008,(zoom?-.13:-.24)+Math.abs(Math.sin(bob*.5))*.012,-.5+kick*.12);snv.rotation.set(reloadT>0?-.55:kick*.12,0,reloadT>0?.3:0);
   cwv.position.set(zoom?0:(narrow?.12:.24)+Math.cos(bob*.5)*.008,(zoom?-.13:-.24)+Math.abs(Math.sin(bob*.5))*.012,-.5+kick*.1);cwv.rotation.set(reloadT>0?-.55:kick*.07,0,reloadT>0?.3:0);
